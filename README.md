@@ -8,6 +8,8 @@
 
 > **핵심 메시지** — 실제 손실 `SoftmaxWithLoss`에서도 손실이 같은데 기울기가 다를 수 있다. 그래서 순전파(`forward`)는 손실 숫자를 돌려주면서 **확률과 정답을 따로 저장**하고, 역전파(`backward`)는 **그 값을 다시 읽어** 기울기를 계산한다.
 
+<img src="docs/presentation/assets/slide1_loss_value_light.svg" alt="손실 0.6931은 어떻게 나오나 — SoftmaxWithLoss.forward(losses.py 54 ~ 62행), 이미지 1장 · 정답 클래스 0. 점수 S = [0, 0] → 55행 exp → [1, 1] → 56행 ÷ (1 + 1) → self.y_prob = [0.5, 0.5] (확률 P, 56행 저장) → 59행 정답 entry → P0 = 0.5 → 61행 −ln → 손실 L = 0.6931 (62행 반환). P0 = e⁰ / (e⁰ + e⁰) = 1 / 2 = 0.5, L = −ln 0.5 = ln 2 ≈ 0.6931. 아래 그래프: 손실 L = −ln(정답 entry 확률 p). p = 0.5 → L = 0.6931 (클래스 2개 · 점수 같음, 이 발표의 예시), p = 0.1 → L = 2.3026 (클래스 10개 · 점수 모두 같음, 학습 시작 손실). 확률이 클수록 손실이 작다: p = 1 → L = 0. 경우 A · B 모두 정답 entry 확률이 0.5라서 손실이 0.6931로 같다 → 손실 숫자만으로는 어느 entry가 정답인지 알 수 없다." width="830">
+
 ### ① 관찰 — 손실은 둘 다 0.6931인데, 움직이는 방향은 반대
 
 <img src="docs/presentation/assets/slide1_loss_curve_light.svg" alt="실제 손실 SoftmaxWithLoss, 클래스 2개. 가로축 = 클래스 0 점수 s0 (s1 = 0 고정), 세로축 = 손실 L. 경우 A(정답 클래스 0): L = −ln P0, s0가 커질수록 손실 감소. 경우 B(정답 클래스 1): L = −ln P1, s0가 커질수록 손실 증가. s0 = 0에서 두 경우 모두 P = [0.5, 0.5], L = 0.6931로 같고, 기울기는 정답 0이면 −0.5(손실 감소), 정답 1이면 +0.5(손실 증가)로 반대다." width="720">
@@ -26,9 +28,7 @@
 \end{aligned}
 ```
 
-<img src="docs/presentation/assets/slide1_loss_value_light.svg" alt="손실 0.6931은 어떻게 나오나 — SoftmaxWithLoss.forward(losses.py 54 ~ 62행), 이미지 1장 · 정답 클래스 0. 점수 S = [0, 0] → 55행 exp → [1, 1] → 56행 ÷ (1 + 1) → self.y_prob = [0.5, 0.5] (확률 P, 56행 저장) → 59행 정답 칸 → P0 = 0.5 → 61행 −ln → 손실 L = 0.6931 (62행 반환). P0 = e⁰ / (e⁰ + e⁰) = 1 / 2 = 0.5, L = −ln 0.5 = ln 2 ≈ 0.6931. 아래 그래프: 손실 L = −ln(정답 칸 확률 p). p = 0.5 → L = 0.6931 (클래스 2개 · 점수 같음, 이 발표의 예시), p = 0.1 → L = 2.3026 (클래스 10개 · 점수 모두 같음, 학습 시작 손실). 확률이 클수록 손실이 작다: p = 1 → L = 0. 경우 A · B 모두 정답 칸 확률이 0.5라서 손실이 0.6931로 같다 → 손실 숫자만으로는 어느 칸이 정답인지 알 수 없다." width="830">
-
-**계산 과정** — $`L=-\ln P_{\text{정답}}`$을 $`s_0`$로 미분하면, 두 경우는 **정답 칸의 점수 $`-s_{\text{정답}}`$ 항 하나**만 다르다
+**계산 과정** — $`L=-\ln P_{\text{정답}}`$을 $`s_0`$로 미분하면, 두 경우는 **정답 entry의 점수 $`-s_{\text{정답}}`$ 항 하나**만 다르다
 
 ```math
 \begin{aligned}
@@ -55,7 +55,7 @@ exp_x = np.exp(shifted)                                     # 55행
 self.y_prob = exp_x / np.sum(exp_x, axis=1, keepdims=True)  # 56행: ① 저장 — 확률 P
 batch_size = logits.shape[0]                                # 57행
 self.y_true = y_true                                        # 58행: ① 저장 — 정답
-# 59행: 정답 칸 확률
+# 59행: 정답 entry 확률
 correct_probs = self.y_prob[np.arange(batch_size), self.y_true]
 clipped_probs = np.clip(correct_probs, 1e-7, 1.0)           # 60행: log(0) 방지
 sample_losses = -np.log(clipped_probs)                      # 61행: 이미지별 손실
@@ -68,7 +68,7 @@ return np.mean(sample_losses)                               # 62행: ② 반환 
 | ② 반환 `return` | $`-\ln 0.5\approx\mathbf{0.6931}`$ | $`-\ln 0.5\approx\mathbf{0.6931}`$ |
 | ③ 저장값으로 계산한 기울기 (2장 `backward`) | $`\mathbf{[-0.5,\;+0.5]}`$ | $`\mathbf{[+0.5,\;-0.5]}`$ |
 
-<img src="docs/presentation/assets/slide1_forward_matrix_light.svg" alt="SoftmaxWithLoss.forward(losses.py 54 ~ 62행)를 경우 A · B 한 배치(B = 2)로 본 행렬. 행 = 이미지(A 정답 0, B 정답 1), 열 = 클래스 0 · 1. logits S = [[0, 0], [0, 0]] → softmax(54 ~ 56행) → self.y_prob = [[0.5, 0.5], [0.5, 0.5]] (56행 저장), self.y_true = [0, 1] (58행 저장). 59행이 정답 칸(행 0 열 0, 행 1 열 1)의 확률만 골라 [0.5, 0.5] → 60 ~ 61행 −ln → 이미지별 손실 [0.6931, 0.6931] → 62행 평균 → return 0.6931 (숫자 하나). 반환값 0.6931 하나에는 어느 칸이 정답이었는지가 남지 않는다 → 그래서 forward가 self.y_prob · self.y_true를 따로 저장한다." width="830">
+<img src="docs/presentation/assets/slide1_forward_matrix_light.svg" alt="SoftmaxWithLoss.forward(losses.py 54 ~ 62행)를 경우 A · B 한 배치(B = 2)로 본 행렬. 행 = 이미지(A 정답 0, B 정답 1), 열 = 클래스 0 · 1. logits S = [[0, 0], [0, 0]] → softmax(54 ~ 56행) → self.y_prob = [[0.5, 0.5], [0.5, 0.5]] (56행 저장), self.y_true = [0, 1] (58행 저장). 59행이 정답 entry(행 0 열 0, 행 1 열 1)의 확률만 골라 [0.5, 0.5] → 60 ~ 61행 −ln → 이미지별 손실 [0.6931, 0.6931] → 62행 평균 → return 0.6931 (숫자 하나). 반환값 0.6931 하나에는 어느 entry가 정답이었는지가 남지 않는다 → 그래서 forward가 self.y_prob · self.y_true를 따로 저장한다." width="830">
 
 <sub>참고: 『밑바닥부터 시작하는 딥러닝 1』 4장 121 ~ 128쪽(미분 · 수치 미분 · 기울기), 5장 176 ~ 179쪽(Softmax-with-Loss 계층)</sub>
 
@@ -105,7 +105,7 @@ dx /= dx.shape[0]                               # 84행: 이미지 수 B로 나�
 return dx                                       # 85행: 점수별 기울기 (B, 10)
 ```
 
-<img src="docs/presentation/assets/slide2_matrix_grad_light.svg" alt="경우 A · B를 한 배치(B = 2)로 묶은 행렬. 행 = 이미지(A 정답 0, B 정답 1), 열 = 클래스 0 · 1. P = [[0.5, 0.5], [0.5, 0.5]] → 83행이 self.y_true = [0, 1]이 가리키는 칸(행 0 열 0, 행 1 열 1)에서 1을 빼 P − T = [[−0.5, +0.5], [+0.5, −0.5]] → 84행이 B = 2로 나눠 dx = [[−0.25, +0.25], [+0.25, −0.25]]." width="830">
+<img src="docs/presentation/assets/slide2_matrix_grad_light.svg" alt="경우 A · B를 한 배치(B = 2)로 묶은 행렬. 행 = 이미지(A 정답 0, B 정답 1), 열 = 클래스 0 · 1. P = [[0.5, 0.5], [0.5, 0.5]] → 83행이 self.y_true = [0, 1]이 가리키는 entry(행 0 열 0, 행 1 열 1)에서 1을 빼 P − T = [[−0.5, +0.5], [+0.5, −0.5]] → 84행이 B = 2로 나눠 dx = [[−0.25, +0.25], [+0.25, −0.25]]." width="830">
 
 - 음수 원소 = 그 클래스의 점수를 높이면 손실이 **내려간다**
 - 양수 원소 = 그 클래스의 점수를 높이면 손실이 **올라간다**
@@ -180,7 +180,7 @@ dx = dout.copy()                      # 60행
 dx[self.mask] = 0                     # 61행: 저장한 mask가 False → 0.5 그대로 통과
 ```
 
-<img src="docs/presentation/assets/slide3_matrix_xt_dout_light.svg" alt="79행 self.dW = self.x.T @ dout을 tests/test_affine.py 숫자로 본 행렬. X = [[1, 2], [3, 4]] (샘플, 특성) → 전치 Xᵀ = [[1, 3], [2, 4]] (특성, 샘플), dout = [[1, 0, −1], [2, 1, 0]] (샘플, 출력), dW = [[7, 3, −1], [10, 4, −2]] (특성, 출력). dW[0, 0] = 1×1 + 3×2 = 7: 두 샘플에서 꺼낸 같은 특성 [1, 3]과 두 샘플의 출력 0 기울기 [1, 2]를 같은 샘플끼리 짝지어 곱하고 더한다. .T를 빼면 첫 칸이 1×1 + 2×2 = 5로 틀린 값이 된다. 실제 모델: (784, B) @ (B, 128) = (784, 128), 가운데 B = 샘플마다 곱해서 모두 더하는 축." width="830">
+<img src="docs/presentation/assets/slide3_matrix_xt_dout_light.svg" alt="79행 self.dW = self.x.T @ dout을 tests/test_affine.py 숫자로 본 행렬. X = [[1, 2], [3, 4]] (샘플, 특성) → 전치 Xᵀ = [[1, 3], [2, 4]] (특성, 샘플), dout = [[1, 0, −1], [2, 1, 0]] (샘플, 출력), dW = [[7, 3, −1], [10, 4, −2]] (특성, 출력). dW[0, 0] = 1×1 + 3×2 = 7: 두 샘플에서 꺼낸 같은 특성 [1, 3]과 두 샘플의 출력 0 기울기 [1, 2]를 같은 샘플끼리 짝지어 곱하고 더한다. .T를 빼면 첫 entry가 1×1 + 2×2 = 5로 틀린 값이 된다. 실제 모델: (784, B) @ (B, 128) = (784, 128), 가운데 B = 샘플마다 곱해서 모두 더하는 축." width="830">
 
 <img src="docs/presentation/assets/slide3_why_transpose_light.svg" alt="왜 X를 전치하는가. ① 가중치 W[0, 0] 하나를 두 샘플이 함께 쓴다: Y[0,0] = 1 · W[0,0] + 2 · W[1,0] + b[0], Y[1,0] = 3 · W[0,0] + 4 · W[1,0] + b[0]. W[0,0]을 +0.01 하면 Y[0,0]은 +0.01, Y[1,0]은 +0.03. ② 그래서 기울기는 같은 샘플끼리 곱해서 모두 더한다: dW[i, j] = Σ(샘플 b) X[b, i] × dout[b, j], dW[0, 0] = 1 × 1 + 3 × 2 = 7. ③ 행렬 곱 @는 왼쪽 행렬의 행과 오른쪽 행렬의 열을 순서대로 짝지어 곱한다. 전치 없이 X @ dout: X의 행 [1, 2]는 샘플 0의 두 특성이라 2 × 2에서 샘플 0의 특성 1과 샘플 1의 기울기를 곱해 5가 된다(틀림). 전치해서 Xᵀ @ dout: Xᵀ의 행 [1, 3]은 특성 0을 두 샘플에서 모은 것이라 1 × 1(샘플 0), 3 × 2(샘플 1)로 같은 샘플끼리 곱해 7 = dW[0, 0]. 실제 모델: X (B, 784) @ dout (B, 128)은 784 ≠ B라 계산 불가, Xᵀ (784, B) @ (B, 128) = (784, 128) = W와 같은 모양." width="830">
 
@@ -206,7 +206,7 @@ for key in params:                         # 47행: W1 · b1 · W2 · b2를 차�
     params[key] -= self.lr * grads[key]    # 48행: 제자리(in-place)에서 lr × 기울기를 뺌
 ```
 
-<img src="docs/presentation/assets/slide4_update_matrix_light.svg" alt="params[key] -= self.lr * grads[key]를 칸끼리 계산한 그림 (η = lr = 0.1). W1: [0.5] − 0.1 × [1.0] = [0.40], 기울기 + → 작아짐. b1: [0] − 0.1 × [0.5] = [−0.05], + → 작아짐. W2: [0, 1] − 0.1 × [−0.5, +0.5] = [0.05, 0.95], 칸 0은 기울기 − → 커짐, 칸 1은 + → 작아짐. b2: [0, −1] − 0.1 × [−0.5, +0.5] = [0.05, −1.05], 칸 0 − → 커짐, 칸 1 + → 작아짐. 같은 자리끼리 빼므로 기울기는 가중치와 모양이 같아야 한다 — 3장의 Xᵀ @ dout이 (784, 128) = W1 모양을 만든 이유. -= 는 제자리(in-place) 갱신: Affine 계층이 params와 같은 배열을 함께 쓰므로 다음 순전파에 바로 반영된다. params[key] = params[key] - self.lr * grads[key] 처럼 새 배열을 대입하면 계층은 옛 배열을 계속 본다 (optimizers.py 42행)." width="830">
+<img src="docs/presentation/assets/slide4_update_matrix_light.svg" alt="params[key] -= self.lr * grads[key]를 entry끼리 계산한 그림 (η = lr = 0.1). W1: [0.5] − 0.1 × [1.0] = [0.40], 기울기 + → 작아짐. b1: [0] − 0.1 × [0.5] = [−0.05], + → 작아짐. W2: [0, 1] − 0.1 × [−0.5, +0.5] = [0.05, 0.95], entry 0은 기울기 − → 커짐, entry 1은 + → 작아짐. b2: [0, −1] − 0.1 × [−0.5, +0.5] = [0.05, −1.05], entry 0 − → 커짐, entry 1 + → 작아짐. 같은 자리끼리 빼므로 기울기는 가중치와 모양이 같아야 한다 — 3장의 Xᵀ @ dout이 (784, 128) = W1 모양을 만든 이유. -= 는 제자리(in-place) 갱신: Affine 계층이 params와 같은 배열을 함께 쓰므로 다음 순전파에 바로 반영된다. params[key] = params[key] - self.lr * grads[key] 처럼 새 배열을 대입하면 계층은 옛 배열을 계속 본다 (optimizers.py 42행)." width="830">
 
 ### ② 확인 — 같은 이미지 $`X=[[2]]`$로 다시 순전파
 
