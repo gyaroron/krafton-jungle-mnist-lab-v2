@@ -26,6 +26,21 @@
 \end{aligned}
 ```
 
+**계산 과정** — $`L=-\ln P_{\text{정답}}`$을 $`s_0`$로 미분하면, 두 경우는 **정답 칸의 점수 $`-s_{\text{정답}}`$ 항 하나**만 다르다
+
+```math
+\begin{aligned}
+P_0 &= \frac{e^{s_0}}{e^{s_0}+e^{s_1}} = \frac{e^{0}}{e^{0}+e^{0}} = 0.5 \\[6pt]
+\text{A (정답 0):}\quad L &= -\ln P_0 = -s_0+\ln\!\left(e^{s_0}+e^{s_1}\right) \\
+\frac{\partial L}{\partial s_0} &= \underbrace{-1}_{-s_0\text{를 미분}} + \underbrace{\frac{e^{s_0}}{e^{s_0}+e^{s_1}}}_{=\,P_0} = P_0-1 = 0.5-1 = \mathbf{-0.5} \\[6pt]
+\text{B (정답 1):}\quad L &= -\ln P_1 = -s_1+\ln\!\left(e^{s_0}+e^{s_1}\right) \\
+\frac{\partial L}{\partial s_0} &= \underbrace{0}_{-s_1\text{에는 }s_0\text{가 없음}} + \underbrace{\frac{e^{s_0}}{e^{s_0}+e^{s_1}}}_{=\,P_0} = P_0-0 = 0.5-0 = \mathbf{+0.5}
+\end{aligned}
+```
+
+- 두 경우 모두 뒤쪽 $`P_0=0.5`$는 같다 → 손실 $`0.6931`$도 같다
+- 앞쪽 항만 다르다: 정답이 $`0`$이면 $`-1`$, 정답이 $`1`$이면 $`0`$ → 이것이 원-핫 정답 $`T_0`$($`1`$ 또는 $`0`$)이다
+
 - 손실 $`0.6931`$ = 숫자 하나 → 어느 클래스가 정답이었는지 정보가 없다
 - 기울기 $`P-T`$ = **이번 확률 $`P`$와 정답 $`T`$** 를 알아야 계산된다
 
