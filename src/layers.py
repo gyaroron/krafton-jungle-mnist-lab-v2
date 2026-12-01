@@ -49,13 +49,10 @@ class Affine:
             x (4, 784) @ W (784, 128) -> (4, 128), 여기에 b (128,)가 각 행에 더해집니다.
         """
         # TODO 1: backward에서 다시 써야 하므로 입력 x를 self.x에 저장하세요.
-        # 순전파에서 받은 입력을 객체에 보관해, 역전파가 가중치 기울기를 계산할 때 다시 사용하게됨
         self.x = x
-
         # TODO 2: x @ W + b 를 계산해 반환하세요. b는 broadcasting으로 모든 행에 더해집니다.
-        # 저장한 입력 batch에 weight를 적용하고, bias을 더한 결과를 호출한 곳으로 돌려보내는 줄
-        return x @ self.W + self.b
-        # raise NotImplementedError("Affine.forward를 구현하세요.")
+        return self.x @ self.W + self.b
+        raise NotImplementedError("Affine.forward를 구현하세요.")
 
     def backward(self, dout):
         """
@@ -76,10 +73,7 @@ class Affine:
         # TODO 2: self.db를 계산하세요. bias는 batch의 모든 샘플에 더해졌으므로
         #         gradient는 batch 방향으로 합쳐야 합니다.
         # TODO 3: dx를 계산해 반환하세요.
-        self.dW = self.x.T @ dout
-        self.db = np.sum(dout, axis=0)
-        dx = dout @ self.W.T
-        return dx
+        raise NotImplementedError("Affine.backward를 구현하세요.")
 
 
 class BatchNorm:

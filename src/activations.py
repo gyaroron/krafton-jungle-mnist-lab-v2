@@ -37,12 +37,11 @@ class ReLU:
         self.mask = (x <= 0)
         # TODO 2: x를 복사한 뒤 mask 위치를 0으로 만들어 반환하세요.
         out = x.copy()
-        # NumPy에서 '배열[참/거짓배열] = value' 을 쓰면 True 위치만 골라 오른쪽 value로 덮어쓴다; mask 적용
         out[self.mask] = 0
 
-        # forward()의 반환값을 호출한 code가 다음 층의 입력으로 사용
         return out
-        # raise NotImplementedError("ReLU.forward를 구현하세요.")
+
+        raise NotImplementedError("ReLU.forward를 구현하세요.")
 
     def backward(self, dout):
         """
@@ -55,8 +54,4 @@ class ReLU:
         생각해 볼 점: 왜 forward의 mask를 그대로 재사용할 수 있을까요?
         """
         # TODO: forward에서 저장한 self.mask를 이용해 gradient가 흐를 위치만 남기세요.
-        #raise NotImplementedError("ReLU.backward를 구현하세요.")
-
-        dx = dout.copy()
-        dx[self.mask] = 0
-        return dx
+        raise NotImplementedError("ReLU.backward를 구현하세요.")
