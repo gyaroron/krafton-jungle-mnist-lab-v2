@@ -20,7 +20,7 @@
 ### ② 이유 — 기울기 공식 안에 입력 $`u`$가 들어 있다
 
 ```math
-\frac{L(u+h)-L(u)}{h}=2u+h\;\xrightarrow{\;h\to0\;}\;\frac{dL}{du}=2u
+\frac{L(u+h)-L(u)}{h}=2u+h \quad\Longrightarrow\quad \frac{dL}{du}=2u \qquad (h\to0)
 ```
 
 - 손실 $`1`$ = 그래프 위의 **높이** → 방향 정보가 없다
