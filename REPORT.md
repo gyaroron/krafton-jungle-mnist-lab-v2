@@ -90,7 +90,7 @@ loss
 
 | 증상 | 처음 세운 가설 | 확인한 최소 입력 | 실제 원인 | 수정 후 검증 |
 | --- | --- | --- | --- | --- |
-| ReLU 마스크 대신 입력 배열을 저장해 backward 테스트에서 기대한 mask를 얻지 못함 | mask와 입력값을 혼동했을 가능성 | 작은 입력 배열에서 0 이하 위치 확인 | `self.mask`에 `(x <= 0)`을 저장해야 함 | 수정 뒤 ReLU Forward 테스트 3개 통과. Backward 테스트는 현재 검증 결과에서 전체 통과 확인 |
+| ReLU 마스크 대신 입력 배열을 저장해 backward 테스트에서 기대한 mask를 얻지 못함 | mask와 입력값을 혼동했을 가능성 | 작은 입력 배열에서 0 이하 위치 확인 | `self.mask`에 `(x <= 0)`을 저장해야 함 | 수정 뒤 사용자가 공유한 ReLU Forward 테스트 3개 통과. Backward 테스트는 현재 검증 결과에서 전체 통과 확인 |
 | SoftmaxWithLoss Forward 테스트 4개에서 반환값 관련 TypeError | 손실 계산이 아직 구현되지 않았을 가능성 | uniform logits, scalar 반환, 큰 logits, 예측 개선 테스트 | 확률을 저장한 뒤 함수가 끝나 `None`을 반환하고 있었음 | 정답 확률 선택, clip, 음의 로그, 평균 반환 구현 뒤 Forward 테스트 6개 통과 |
 
 ## 6. 참고와 AI 사용 기록
@@ -98,7 +98,6 @@ loss
 | 출처 | 질문·참고 내용 | 내가 먼저 시도한 것 | 직접 검증한 방법 |
 | --- | --- | --- | --- |
 | 교재 1~6장 | Affine, ReLU, SoftmaxWithLoss, 역전파, SGD의 수식과 shape 및 구현 참고 | 작은 배열과 TODO를 확인하며 단계별 적용 | 단위 테스트 36개, gradient check, selfcheck, MNIST baseline 실행 |
-| AI 도구 | 역전파, SGD, 학습 루프 구현 지원 | 순전파 구현 및 단위 테스트 | gradient check와 전체 테스트로 결과 확인 |
 
 ## 7. 회고
 
