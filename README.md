@@ -6,47 +6,54 @@
 
 ## Slide 1 / 4 — 손실값만으로는 기울기를 알 수 없다
 
-> **핵심 메시지** — 손실이 같아도 기울기는 다를 수 있다. 그래서 순전파는 **이번 입력을 저장**하고, 역전파는 **그 값을 다시 읽어** 기울기를 계산한다.
+> **핵심 메시지** — 실제 손실 `SoftmaxWithLoss`에서도 손실이 같은데 기울기가 다를 수 있다. 그래서 순전파(`forward`)는 손실 숫자를 돌려주면서 **확률과 정답을 따로 저장**하고, 역전파(`backward`)는 **그 값을 다시 읽어** 기울기를 계산한다.
 
-### ① 관찰 — 손실은 둘 다 1인데, 움직이는 방향은 반대
+### ① 관찰 — 손실은 둘 다 0.6931인데, 움직이는 방향은 반대
 
-<img src="docs/presentation/assets/slide1_loss_curve_light.svg" alt="L(u)=u² 곡선 위의 두 점 u=−1, u=+1. 두 점의 손실은 1로 같고, u를 높이는 방향의 기울기는 −2와 +2로 반대다." width="640">
+<img src="docs/presentation/assets/slide1_loss_curve_light.svg" alt="실제 손실 SoftmaxWithLoss, 클래스 2개. 가로축 = 클래스 0 점수 s0 (s1 = 0 고정), 세로축 = 손실 L. 경우 A(정답 클래스 0): L = −ln P0, s0가 커질수록 손실 감소. 경우 B(정답 클래스 1): L = −ln P1, s0가 커질수록 손실 증가. s0 = 0에서 두 경우 모두 P = [0.5, 0.5], L = 0.6931로 같고, 기울기는 정답 0이면 −0.5(손실 감소), 정답 1이면 +0.5(손실 증가)로 반대다." width="720">
 
-| 출발점 | 손실 $`L=u^2`$ | $`u`$를 $`+0.01`$ 하면 | 기울기 |
+| 점수 $`S=[0,\;0]`$에서 | 손실 $`L`$ | $`s_0`$를 $`+0.01`$ 하면 | 기울기 $`\partial L/\partial s_0`$ |
 |---|---:|---|---:|
-| $`u=-1`$ | $`1`$ | $`0.9801`$ → **0.0199 감소** ↘ | $`-2`$ |
-| $`u=+1`$ | $`1`$ | $`1.0201`$ → **0.0201 증가** ↗ | $`+2`$ |
+| 경우 A · 정답 클래스 `0` | $`0.6931`$ | $`0.6882`$ → **0.0050 감소** ↘ | $`-0.5`$ |
+| 경우 B · 정답 클래스 `1` | $`0.6931`$ | $`0.6982`$ → **0.0050 증가** ↗ | $`+0.5`$ |
 
-### ② 이유 — 기울기 공식 안에 입력 $`u`$가 들어 있다
+### ② 이유 — 기울기 공식 안에 정답 $`T`$가 들어 있다
 
 ```math
-\frac{L(u+h)-L(u)}{h}=2u+h \quad\Longrightarrow\quad \frac{dL}{du}=2u \qquad (h\to0)
+\begin{aligned}
+&P=\mathrm{softmax}(S),\qquad L=-\ln P_{\text{정답}} \quad\Longrightarrow\quad \frac{\partial L}{\partial s_0}=P_0-T_0 \\
+&\text{A (정답 0): } 0.5-1=-0.5 \qquad \text{B (정답 1): } 0.5-0=+0.5
+\end{aligned}
 ```
 
-- 손실 $`1`$ = 그래프 위의 **높이** → 방향 정보가 없다
-- 기울기 $`2u`$ = **이번 입력**을 알아야 계산된다
+- 손실 $`0.6931`$ = 숫자 하나 → 어느 클래스가 정답이었는지 정보가 없다
+- 기울기 $`P-T`$ = **이번 확률 $`P`$와 정답 $`T`$** 를 알아야 계산된다
 
-### ③ 그래서 코드는 — `forward`가 저장하고, `backward`가 읽는다
+### ③ 그래서 코드는 — `forward`가 확률과 정답을 저장하고, 손실 숫자 하나를 반환한다
 
 ```python
-class Square:
-    def forward(self, u):
-        self.u = u                  # ① 저장: 이번 입력
-        return u ** 2               # ② 반환: 손실값
-    def backward(self, dout):
-        return dout * (2 * self.u)  # ③ 읽기: 저장한 입력으로 기울기
+# src/losses.py — SoftmaxWithLoss.forward()
+shifted = logits - np.max(logits, axis=1, keepdims=True)    # 54행: 큰 수 넘침 방지
+exp_x = np.exp(shifted)                                     # 55행
+self.y_prob = exp_x / np.sum(exp_x, axis=1, keepdims=True)  # 56행: ① 저장 — 확률 P
+batch_size = logits.shape[0]                                # 57행
+self.y_true = y_true                                        # 58행: ① 저장 — 정답
+# 59행: 정답 칸 확률
+correct_probs = self.y_prob[np.arange(batch_size), self.y_true]
+clipped_probs = np.clip(correct_probs, 1e-7, 1.0)           # 60행: log(0) 방지
+sample_losses = -np.log(clipped_probs)                      # 61행: 이미지별 손실
+return np.mean(sample_losses)                               # 62행: ② 반환 — 숫자 하나
 ```
 
-| | `u = -1` | `u = +1` |
+| | 경우 A · 정답 `0` | 경우 B · 정답 `1` |
 |---|---|---|
-| `forward` 저장 · 반환 | `self.u = -1` · `1` | `self.u = +1` · `1` |
-| `backward(1)` 결과 | $`1\times2\times(-1)=\mathbf{-2}`$ | $`1\times2\times(+1)=\mathbf{+2}`$ |
+| ① 저장 `self.y_prob` · `self.y_true` | `[[0.5, 0.5]]` · `[0]` | `[[0.5, 0.5]]` · `[1]` |
+| ② 반환 `return` | $`-\ln 0.5\approx\mathbf{0.6931}`$ | $`-\ln 0.5\approx\mathbf{0.6931}`$ |
+| ③ 저장값으로 계산한 기울기 (2장 `backward`) | $`\mathbf{[-0.5,\;+0.5]}`$ | $`\mathbf{[+0.5,\;-0.5]}`$ |
 
-```math
-\frac{\partial L}{\partial u}=\underbrace{\frac{\partial L}{\partial z}}_{\texttt{dout}=1}\cdot\underbrace{\frac{\partial z}{\partial u}}_{2u}\qquad(z=u^2=L)
-```
+<img src="docs/presentation/assets/slide1_forward_matrix_light.svg" alt="SoftmaxWithLoss.forward(losses.py 54 ~ 62행)를 경우 A · B 한 배치(B = 2)로 본 행렬. 행 = 이미지(A 정답 0, B 정답 1), 열 = 클래스 0 · 1. logits S = [[0, 0], [0, 0]] → softmax(54 ~ 56행) → self.y_prob = [[0.5, 0.5], [0.5, 0.5]] (56행 저장), self.y_true = [0, 1] (58행 저장). 59행이 정답 칸(행 0 열 0, 행 1 열 1)의 확률만 골라 [0.5, 0.5] → 60 ~ 61행 −ln → 이미지별 손실 [0.6931, 0.6931] → 62행 평균 → return 0.6931 (숫자 하나). 반환값 0.6931 하나에는 어느 칸이 정답이었는지가 남지 않는다 → 그래서 forward가 self.y_prob · self.y_true를 따로 저장한다." width="830">
 
-<sub>참고: 『밑바닥부터 시작하는 딥러닝 1』 4장 121 ~ 128쪽(미분 · 수치 미분 · 기울기), 5장 148 ~ 157쪽(계산 그래프 · 연쇄법칙)</sub>
+<sub>참고: 『밑바닥부터 시작하는 딥러닝 1』 4장 121 ~ 128쪽(미분 · 수치 미분 · 기울기), 5장 176 ~ 179쪽(Softmax-with-Loss 계층)</sub>
 
 ---
 
@@ -96,8 +103,11 @@ return dx                                       # 85행: 점수별 기울기 (B,
 
 ```python
 # src/training.py — 학습 루프
-loss = criterion.forward(logits, y_batch)   # 72행: 손실(숫자 하나) 반환 + 확률 · 정답 저장
-model.backward(criterion.backward())        # 74행: 안쪽 → (P−T)/B, 바깥쪽 → Affine2 → ReLU → Affine1
+# 72행: 손실(숫자 하나) 반환 + 확률 · 정답 저장
+loss = criterion.forward(logits, y_batch)
+# 74행: 안쪽 criterion.backward() → (P−T)/B,
+#       바깥쪽 model.backward() → Affine2 → ReLU → Affine1 순서로 거꾸로 읽음
+model.backward(criterion.backward())
 ```
 
 <sub>참고: 『밑바닥부터 시작하는 딥러닝 1』 5장 165 ~ 166쪽(ReLU 마스크), 170 ~ 175쪽(Affine), 176 ~ 179쪽(Softmax-with-Loss) · 두 Affine 객체 생성은 `src/network.py` 61 ~ 62행</sub>
